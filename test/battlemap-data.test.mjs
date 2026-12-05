@@ -72,4 +72,17 @@ describe("movedThisTurn", () => {
     expect(movedThisTurn(undefined)).toBeNull();
     expect(movedThisTurn({ recorded: true })).toBe(0);
   });
+  it("totals cost when asked to", () => {
+    const m = { recorded: true, history: { distance: 4, cost: 6 }, passed: { distance: 3, cost: 6 } };
+    expect(movedThisTurn(m, { byCost: true })).toBe(12);
+    expect(movedThisTurn(m)).toBe(7);
+  });
+  it("uses distance for a part that carries no cost", () => {
+    const m = { recorded: true, history: { distance: 4 }, passed: { distance: 3, cost: 6 } };
+    expect(movedThisTurn(m, { byCost: true })).toBe(10);
+  });
+  it("counts a part core costed at zero as zero", () => {
+    const m = { recorded: true, history: { distance: 5, cost: 0 }, passed: { distance: 2, cost: 2 } };
+    expect(movedThisTurn(m, { byCost: true })).toBe(2);
+  });
 });

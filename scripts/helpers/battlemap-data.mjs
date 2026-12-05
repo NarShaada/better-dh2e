@@ -33,11 +33,19 @@ export function classifyMovement(distance, rates) {
  *     STARTED combat, so outside one there is no "this turn" to total;
  *   - an undo (also unrecorded) — its history still contains the leg being taken back.
  *  `inStartedCombat` is only consulted if the record carries no `recorded` flag at all, and applies
- *  the same rule core uses to set that flag. */
-export function movedThisTurn(movement, { inStartedCombat = false } = {}) {
+ *  the same rule core uses to set that flag.
+ *
+ *  With `byCost` the total is movement COST (difficult ground counts double) rather than distance:
+ *  each of `history` and `passed` contributes its `cost` when that is a finite number, else its
+ *  `distance`. A cost of 0 is a real value (core costed the part at nothing) and is used as is. Core
+ *  computes cost only on a client where the token is drawn; elsewhere a part carries no usable cost
+ *  (absent or recorded as 0 alongside a real distance), so callers ask for `byCost` only when the
+ *  token is rendered. */
+export function movedThisTurn(movement, { inStartedCombat = false, byCost = false } = {}) {
   if (!movement) return null;
   if (!(movement.recorded ?? inStartedCombat)) return null;
-  return (Number(movement.history?.distance) || 0) + (Number(movement.passed?.distance) || 0);
+  const part = (p) => (byCost && Number.isFinite(p?.cost) ? p.cost : (Number(p?.distance) || 0));
+  return part(movement.history) + part(movement.passed);
 }
 
 /** Whether the user has opted into battlemap integration. */
