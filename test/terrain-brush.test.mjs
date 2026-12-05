@@ -70,6 +70,6 @@ describe("beginTerrainPainting", () => {
   it("refuses a scene that is not on a square grid", () => {
     canvas.grid.isSquare = false;
     expect(() => terrain.beginTerrainPainting("difficult")).not.toThrow();
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toEqual(["Terrain painting needs a square grid."]);
   });
 });

@@ -1,4 +1,4 @@
-// scripts/canvas/terrain.mjs — the terrain brush: paint and erase difficult-terrain and hazard squares.
+// scripts/canvas/terrain.mjs — the terrain brush, and clearing cover and terrain by kind.
 import { TERRAIN_KINDS, terrainKindOf, terrainRegionData } from "../helpers/terrain.mjs";
 import { createWriteQueue } from "../helpers/write-queue.mjs";
 import { beginCellMode } from "./cell-mode.mjs";

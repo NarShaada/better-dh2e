@@ -65,6 +65,15 @@ describe("Region alpha by kind", () => {
     expect(dim(placeable(piece("hazard", 1, 1)))).toBeCloseTo(1);
     expect(dim(placeable(cover(1, 1)))).toBeCloseTo(1);
   });
+  it("draws difficult terrain at full strength while Cover Mechanics is off, as core's own hatch", () => {
+    const get = game.settings.get;
+    game.settings.get = (scope, key) => (key === "coverMechanics" ? false : get(scope, key));
+    try {
+      expect(dim(placeable(piece("difficult", 1, 1)))).toBe(1);
+      expect(dim(placeable(cover(1, 1)))).toBe(1);
+    } finally { game.settings.get = get; }
+    expect(dim(placeable(piece("difficult", 1, 1)))).toBeCloseTo(0.5);
+  });
   it("leaves a Region that is not ours alone", () => {
     const other = { document: { flags: {} }, alpha: 0.9 };
     expect(dim(other)).toBe(0.9);

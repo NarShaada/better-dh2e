@@ -171,7 +171,7 @@ Hooks.once("init", () => {
 
   game.settings.register("better-dh2e", "coverMechanics", {
     name: "Cover mechanics",
-    hint: "Adds cover templates and cover automation for battlemaps",
+    hint: "Adds cover templates, difficult terrain and hazard markers, and cover automation for battlemaps",
     scope: "world",
     config: true,
     type: Boolean,

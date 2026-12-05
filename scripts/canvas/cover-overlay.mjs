@@ -129,7 +129,8 @@ export function redrawCoverOverlay() {
 /** Dim (or restore) one cover or terrain Region placeable to match the current visibility state. */
 function applyRegionAlpha(region) {
   const kind = terrainKindOf(region.document);
-  const base = kind ? TERRAIN_KINDS[kind].regionAlpha : isCoverRegion(region.document) ? 1 : null;
+  // With Cover Mechanics off no mark is drawn, so a terrain square keeps core's own hatch unchanged.
+  const base = kind ? (coverMechanicsEnabled() ? TERRAIN_KINDS[kind].regionAlpha : 1) : isCoverRegion(region.document) ? 1 : null;
   if (base === null) return;
   region.alpha = base * (_visible ? 1 : HIDDEN_REGION_ALPHA);
 }

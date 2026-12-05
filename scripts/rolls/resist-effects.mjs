@@ -1,8 +1,9 @@
 // scripts/rolls/resist-effects.mjs — resist tests whose FAILURE changes the target, and the
 // bookkeeping that lets a Fate reroll take that change back.
 //
-// Shocking, Concussive, Flame, Snare, Toxic, Rad-Phage and the difficult-terrain Agility test (Prone) each end in a test the target rolls; fail
-// it and something lands on the actor at once (a condition, Fatigue, wounds, characteristic damage).
+// Shocking, Concussive, Flame, Snare, Toxic, Rad-Phage and the difficult-terrain Agility test (Prone)
+// each end in a test the target rolls; fail it and something lands on the actor at once (a
+// condition, Fatigue, wounds, characteristic damage).
 // Spending Fate to reroll replays that moment, so the first result has to be REPLACED: before this
 // module the reroll only re-rolled the dice, and a card could read "Success" over a target that
 // was still On Fire.
