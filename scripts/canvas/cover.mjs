@@ -86,18 +86,23 @@ function isPrimaryGM() {
   return game.user.isGM && (game.users.activeGM?.id === game.user.id);
 }
 
-/** The cover Regions occupying a given grid cell. */
-function coverRegionsAtCell(scene, cell) {
+/** The Regions matching `predicate` that occupy a given grid cell. */
+export function regionsAtCell(scene, cell, predicate) {
   const px = canvas.grid.getTopLeftPoint({ i: cell.y, j: cell.x });
   const cx = px.x + canvas.grid.sizeX / 2;
   const cy = px.y + canvas.grid.sizeY / 2;
   return scene.regions.filter((r) => {
-    if (!isCoverRegion(r)) return false;
+    if (!predicate(r)) return false;
     const s = r.shapes?.[0];
     return s?.type === "rectangle"
       && cx >= s.x && cx < s.x + s.width
       && cy >= s.y && cy < s.y + s.height;
   });
+}
+
+/** The cover Regions occupying a given grid cell. */
+function coverRegionsAtCell(scene, cell) {
+  return regionsAtCell(scene, cell, isCoverRegion);
 }
 
 /**
