@@ -1,7 +1,7 @@
 // scripts/rolls/resist-effects.mjs — resist tests whose FAILURE changes the target, and the
 // bookkeeping that lets a Fate reroll take that change back.
 //
-// Shocking, Concussive, Flame, Snare, Toxic and Rad-Phage each end in a test the target rolls; fail
+// Shocking, Concussive, Flame, Snare, Toxic, Rad-Phage and the difficult-terrain Agility test (Prone) each end in a test the target rolls; fail
 // it and something lands on the actor at once (a condition, Fatigue, wounds, characteristic damage).
 // Spending Fate to reroll replays that moment, so the first result has to be REPLACED: before this
 // module the reroll only re-rolled the dice, and a card could read "Success" over a target that
@@ -41,7 +41,7 @@
 // hook, some time after the Fatigue write, so it cannot be attributed to one roll) — the GM clears
 // that by hand — and the chat cards the failure posted, which stay in the log with a note after them.
 import { performTest } from "./roll-test.mjs";
-import { applyStunned, addFatigue, applyOnFire, applyHelpless } from "./conditions.mjs";
+import { applyStunned, addFatigue, applyOnFire, applyHelpless, applyProne } from "./conditions.mjs";
 import { applyWounds } from "../helpers/attack-math.mjs";
 import { hordeMagnitudeLoss } from "../helpers/horde-data.mjs";
 import { battlemapEnabled } from "../helpers/battlemap-data.mjs";
@@ -54,7 +54,7 @@ const KEEP = 12;
 /** A Fate reroll belongs to the moment of the roll; past this it is dice only. */
 const MAX_AGE_MS = 15 * 60 * 1000;
 
-const STATUS_LABEL = { onFire: "On Fire", helpless: "Helpless", stunned: "Stunned" };
+const STATUS_LABEL = { onFire: "On Fire", helpless: "Helpless", stunned: "Stunned", prone: "Prone" };
 
 const hasStatus = (actor, id) =>
   !!(actor.statuses?.has?.(id) || actor.effects?.some?.((e) => e.statuses?.has?.(id)));
@@ -176,6 +176,7 @@ const EFFECTS = {
   concussive:  (d, _resist, result) => stun(d, result.degrees),
   flame:       (d) => addStatus(d, "onFire", applyOnFire),
   snare:       (d) => addStatus(d, "helpless", applyHelpless),
+  prone:       (d) => addStatus(d, "prone", applyProne),
   toxicResist: toxicDamage,
   radPhage:    radPhageDamage,
 };

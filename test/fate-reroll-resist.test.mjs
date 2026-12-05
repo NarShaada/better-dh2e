@@ -395,3 +395,34 @@ describe("Spend Fate: +1 DoS on a passed resist test", () => {
     expect(defender.statuses.has("onFire")).toBe(true);
   });
 });
+
+describe("the difficult-terrain Agility test", () => {
+  const CARD = { kind: "terrainTest", pace: "run" };
+
+  it("a failure knocks the character Prone, and rerolling it into a pass stands them back up", async () => {
+    const defender = makeDefender();
+    await clickResist(defender, "terrainTest", [FAIL], CARD);
+    expect(defender.statuses.has("prone")).toBe(true);
+
+    await reroll(lastTestCard(), [PASS]);
+    expect(defender.statuses.has("prone")).toBe(false);
+  });
+  it("a pass changes nothing", async () => {
+    const defender = makeDefender();
+    await clickResist(defender, "terrainTest", [PASS], CARD);
+    expect(defender.statuses.has("prone")).toBe(false);
+  });
+  it("leaves a character who was already Prone that way after a reroll", async () => {
+    const defender = makeDefender({ startWith: ["prone"] });
+    await clickResist(defender, "terrainTest", [FAIL], CARD);
+    await reroll(lastTestCard(), [PASS]);
+    expect(defender.statuses.has("prone")).toBe(true);
+  });
+  it("is an Agility test labelled for the terrain", async () => {
+    const defender = makeDefender();
+    await clickResist(defender, "terrainTest", [PASS], CARD);
+    expect(lastTestCard().flags[NS].reroll).toMatchObject({
+      label: "Agility (Difficult Terrain)", characteristic: "agility", base: 40,
+    });
+  });
+});
