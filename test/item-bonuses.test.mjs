@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   gatherActiveBonusEntries, persistentCharacteristicBonuses, applyPersistentBonuses, rollBonusesFor, effectiveStrengthBonus,
-  persistentUnnaturalBonuses, applyUnnaturalBonuses
+  persistentUnnaturalBonuses, applyUnnaturalBonuses, skillRollBonuses, appliedSituational
 } from "../scripts/helpers/item-bonuses.mjs";
 
 describe("traits + unnatural bonuses", () => {
@@ -120,5 +120,53 @@ describe("effectiveStrengthBonus", () => {
     expect(effectiveStrengthBonus(34, 0, 5)).toBe(3);    // 39, no cross
     expect(effectiveStrengthBonus(40, 2, 10)).toBe(7);   // +unnatural
     expect(effectiveStrengthBonus(40, 0, -10)).toBe(3);  // negative delta lowers SB
+  });
+});
+
+// A skill is rolled with a characteristic, and the roll dialog lets the player pick which. A
+// situational bonus to that characteristic belongs on the roll as much as it does on a direct
+// characteristic test; it was offered on the direct test only.
+describe("skillRollBonuses", () => {
+  const entries = [
+    { kind: "skill", key: "athletics", amount: 10, situational: false, sourceName: "Grapnel" },            // b0 — auto
+    { kind: "skill", key: "athletics", amount: 5, situational: true, sourceName: "Climbing Claws" },       // b1
+    { kind: "characteristic", key: "strength", amount: 20, situational: true, sourceName: "Power Armour" }, // b2
+    { kind: "characteristic", key: "agility", amount: 10, situational: true, sourceName: "Gyro" },          // b3
+    { kind: "characteristic", key: "strength", amount: 5, situational: false, sourceName: "Bionic Arm" },   // persistent — already in the total
+    { kind: "skill", key: "dodge", amount: 10, situational: true, sourceName: "Cloak" },                    // another skill
+  ];
+  const CHARS = ["strength", "agility", "toughness"];
+
+  it("offers the skill's own bonuses, then each characteristic's situational ones tagged with it", () => {
+    expect(skillRollBonuses(entries, "athletics", CHARS)).toEqual({
+      auto: 10,
+      situational: [
+        { id: "b1", label: "Climbing Claws +5", amount: 5 },
+        { id: "b2", label: "Power Armour +20", amount: 20, characteristic: "strength" },
+        { id: "b3", label: "Gyro +10", amount: 10, characteristic: "agility" },
+      ],
+    });
+  });
+  it("never adds an always-on characteristic bonus, which the characteristic total already holds", () => {
+    const { auto, situational } = skillRollBonuses(entries, "athletics", CHARS);
+    expect(auto).toBe(10);
+    expect(situational.map((s) => s.label)).not.toContain("Bionic Arm +5");
+  });
+});
+
+describe("appliedSituational", () => {
+  const offered = [
+    { id: "b1", label: "Climbing Claws +5", amount: 5 },
+    { id: "b2", label: "Power Armour +20", amount: 20, characteristic: "strength" },
+    { id: "b3", label: "Gyro +10", amount: 10, characteristic: "agility" },
+  ];
+  it("counts a ticked characteristic bonus only on a roll using that characteristic", () => {
+    expect(appliedSituational(offered, ["b1", "b2", "b3"], "strength").map((s) => s.id)).toEqual(["b1", "b2"]);
+    expect(appliedSituational(offered, ["b1", "b2", "b3"], "agility").map((s) => s.id)).toEqual(["b1", "b3"]);
+    expect(appliedSituational(offered, ["b1", "b2", "b3"], "fellowship").map((s) => s.id)).toEqual(["b1"]);
+  });
+  it("counts nothing that was not ticked", () => {
+    expect(appliedSituational(offered, [], "strength")).toEqual([]);
+    expect(appliedSituational(offered, ["b3"], "strength")).toEqual([]);
   });
 });

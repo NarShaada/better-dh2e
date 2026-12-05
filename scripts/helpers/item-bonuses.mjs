@@ -1,6 +1,7 @@
 // scripts/helpers/item-bonuses.mjs — PURE. Item bonuses (cybernetics/gear/armour).
 // One flag: `situational`. Unchecked = always-on (auto roll bonus for skills; persistent flat increase
-// for characteristics). Checked = opt-in at roll. No imports: each entry carries its own `kind`.
+// for characteristics). Checked = opt-in at roll: a skill's on that skill's rolls, a characteristic's
+// on its own tests and on any skill rolled with it. No imports: each entry carries its own `kind`.
 
 /** Flatten bonus entries from an actor's ACTIVE bonus-bearing items.
  *  Active = installed cybernetics, equipped armour, or any carried gear (owned ⇒ present).
@@ -92,6 +93,24 @@ export function rollBonusesFor(entries, kind, key) {
     else if (e.kind === "skill") auto += amt;
   });
   return { auto, situational };
+}
+
+/** Everything a SKILL roll can draw on: the skill's own bonuses, then the situational bonuses of
+ *  each characteristic it might be rolled with (the roll dialog lets the player pick one). Those
+ *  carry `characteristic`, and count only on a roll that uses it — see appliedSituational. An
+ *  always-on characteristic bonus is not here: the characteristic's total already holds it. */
+export function skillRollBonuses(entries, skillKey, characteristicKeys) {
+  const { auto, situational } = rollBonusesFor(entries, "skill", skillKey);
+  for (const characteristic of characteristicKeys ?? []) {
+    for (const s of rollBonusesFor(entries, "characteristic", characteristic).situational) situational.push({ ...s, characteristic });
+  }
+  return { auto, situational };
+}
+
+/** The offered situational bonuses that count on a roll: ticked, and not tied to a characteristic
+ *  other than the one the roll used. */
+export function appliedSituational(situational, tickedIds, characteristic) {
+  return (situational ?? []).filter((s) => (tickedIds ?? []).includes(s.id) && (!s.characteristic || s.characteristic === characteristic));
 }
 
 /** Strength Bonus for a damage roll given a situational Strength-point delta: floor((total+delta)/10)+unnatural. */

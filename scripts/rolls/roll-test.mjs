@@ -2,7 +2,7 @@
 // Foundry-coupled roll service: dialog -> d100 -> chat card. Validated by loading in Foundry.
 import { parseModifier, evaluateTest } from "./test-logic.mjs";
 import { skillTotal, sizeStealthModifier, unnaturalDoSBonus } from "../helpers/derived.mjs";
-import { gatherActiveBonusEntries, rollBonusesFor } from "../helpers/item-bonuses.mjs";
+import { gatherActiveBonusEntries, rollBonusesFor, skillRollBonuses, appliedSituational } from "../helpers/item-bonuses.mjs";
 import { escapeHtml } from "../helpers/html-escape.mjs";
 import { gmUserIds } from "../helpers/gm-whisper.mjs";
 
@@ -21,8 +21,27 @@ function bonusNote(auto, applied) {
   return parts.length ? ` [${parts.join(", ")}]` : "";
 }
 
+/** Show each situational row tied to a characteristic only while that characteristic is the one
+ *  picked, untick the rows hidden (so none rides along unseen), and hide the whole group when it has
+ *  nothing left to show. */
+function syncSituationalRows(form, situational) {
+  const picked = form.elements.characteristic?.value;
+  let shown = 0;
+  for (const s of situational) {
+    const box = form.elements[`sit_${s.id}`];
+    if (!box) continue;
+    const show = !s.characteristic || s.characteristic === picked;
+    const row = box.closest(".bdh-sit");
+    if (row) row.style.display = show ? "" : "none";
+    if (show) shown++; else box.checked = false;
+  }
+  const group = form.querySelector(".bdh-situational");
+  if (group) group.style.display = shown ? "" : "none";
+}
+
 /**
  * Show the modifier dialog (plus an optional characteristic picker).
+ * A `situational` entry carrying `characteristic` is offered only while the picker is on it.
  * @returns {Promise<{modifier:string, characteristicKey:(string|null)}|null>} null if cancelled.
  */
 export async function promptTest({ title, characteristics = null, defaultModifier = "+0", situational = [], info = [], fields = [], onRender = null }) {
@@ -65,6 +84,16 @@ export async function promptTest({ title, characteristics = null, defaultModifie
   }).join("");
   const content = `${picker}${checks}${fieldRows}${infoRows}<div class="form-group"><label>${game.i18n.localize("BDH.Roll.Modifier")}</label>
     <input type="text" name="modifier" value="${defaultModifier}" autofocus/></div>`;
+  // Only a dialog with both a picker and a bonus tied to one of its options needs the rows kept in
+  // step with it; every other dialog gets a render hook exactly when its caller asked for one.
+  const followsPicker = !!characteristics && situational.some((s) => s.characteristic);
+  const wire = (form) => {
+    if (form && followsPicker) {
+      form.elements.characteristic?.addEventListener("change", () => syncSituationalRows(form, situational));
+      syncSituationalRows(form, situational);
+    }
+    onRender?.(form);
+  };
 
   return DialogV2.prompt({
     window: { title },
@@ -74,7 +103,7 @@ export async function promptTest({ title, characteristics = null, defaultModifie
     // renders `content` as an HTML string, so a caller that needs listeners can only get at the
     // nodes here. `render` fires on every render, and re-adding an identical listener to the same
     // node is a no-op, so this stays safe if the dialog re-renders.
-    ...(onRender ? { render: (_event, dialog) => onRender(dialog?.element?.querySelector?.("form")) } : {}),
+    ...(onRender || followsPicker ? { render: (_event, dialog) => wire(dialog?.element?.querySelector?.("form")) } : {}),
     ok: {
       label: game.i18n.localize("BDH.Roll.Roll"),
       callback: (event, button) => ({
@@ -152,14 +181,15 @@ export async function rollSkill(actor, key, specialtyIndex = null) {
     selected: ck === skillCfg.characteristic
   }));
   const label = `${game.i18n.localize(skillCfg.label)}${suffix}`;
-  const { auto, situational } = rollBonusesFor(gatherActiveBonusEntries(actor.items), "skill", key);
+  // The skill's own bonuses, plus the situational bonuses of whichever characteristic it is rolled with.
+  const { auto, situational } = skillRollBonuses(gatherActiveBonusEntries(actor.items), key, Object.keys(CONFIG.BDH.characteristics));
   const choice = await promptTest({ title: label, characteristics, situational });
   if (!choice) return null;
   const chosen = choice.characteristicKey ?? skillCfg.characteristic;
   const base = skillTotal(actor.system.characteristics[chosen].total, rank);
   const short = CONFIG.BDH.characteristics[chosen].short;
   const sizeStealth = key === "stealth" ? sizeStealthModifier(actor.system?.size ?? 4) : 0;
-  const applied = situational.filter((s) => choice.situationalIds.includes(s.id));
+  const applied = appliedSituational(situational, choice.situationalIds, chosen);
   const bonusTotal = auto + applied.reduce((n, s) => n + s.amount, 0);
   const note = bonusNote(auto, applied);
   return performTest(actor, { label: `${label} (${short})${note}`, base, modifier: parseModifier(choice.modifier) + sizeStealth + bonusTotal, characteristic: chosen });
