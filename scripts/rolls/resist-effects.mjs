@@ -46,6 +46,7 @@ import { applyWounds } from "../helpers/attack-math.mjs";
 import { hordeMagnitudeLoss } from "../helpers/horde-data.mjs";
 import { battlemapEnabled } from "../helpers/battlemap-data.mjs";
 import { escapeHtml } from "../helpers/html-escape.mjs";
+import { gmUserIds } from "../helpers/gm-whisper.mjs";
 
 const NS = "better-dh2e";
 const KEY = "resistApplied";
@@ -70,9 +71,10 @@ function readApplied(actor) {
   return Array.isArray(raw) ? raw : [];
 }
 
-async function note(actor, head, line) {
+async function note(actor, head, line, { secret = false } = {}) {
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
+    ...(secret ? { whisper: gmUserIds() } : {}),
     content: `<div class="bdh-card"><header class="bdh-card-head">${escapeHtml(actor.name)} — ${escapeHtml(head)}</header>`
       + `<div class="bdh-card-line">${escapeHtml(line)}</div></div>`
   });
@@ -176,7 +178,7 @@ const EFFECTS = {
   concussive:  (d, _resist, result) => stun(d, result.degrees),
   flame:       (d) => addStatus(d, "onFire", applyOnFire),
   snare:       (d) => addStatus(d, "helpless", applyHelpless),
-  prone:       (d) => addStatus(d, "prone", applyProne),
+  prone:       (d, resist) => addStatus(d, "prone", (a) => applyProne(a, { secret: !!resist?.secret })),
   toxicResist: toxicDamage,
   radPhage:    radPhageDamage,
 };
@@ -307,11 +309,11 @@ export async function rerollResistTest(actor, rr) {
     if (!record?.used) await actor.setFlag(NS, KEY, spent);
     const applied = record && !record.used ? describeApplied(record) : [];
     await note(actor, "reroll resolved as dice only",
-      `${reason}${applied.length ? ` It had applied: ${applied.join(", ")}.` : ""} Nothing was changed automatically — adjust the character by hand if the new result calls for it.`);
-    return performTest(actor, test);
+      `${reason}${applied.length ? ` It had applied: ${applied.join(", ")}.` : ""} Nothing was changed automatically — adjust the character by hand if the new result calls for it.`, { secret: !!data.secret });
+    return performTest(actor, { ...test, secret: !!data.secret });
   }
 
   const undone = await undo(actor, record, spent);
-  if (undone.length) await note(actor, "rerolled: the earlier result is undone", undone.join(" · "));
+  if (undone.length) await note(actor, "rerolled: the earlier result is undone", undone.join(" · "), { secret: !!data.secret });
   return rollResistTest(actor, test, effect, data);
 }

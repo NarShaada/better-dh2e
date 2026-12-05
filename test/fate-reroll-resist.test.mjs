@@ -418,6 +418,44 @@ describe("the difficult-terrain Agility test", () => {
     await reroll(lastTestCard(), [PASS]);
     expect(defender.statuses.has("prone")).toBe(true);
   });
+  describe("a test offered in secret", () => {
+    beforeAll(() => { game.users = [{ id: "gm-1", isGM: true }, { id: "p-1", isGM: false }]; });
+    // The "spends a Fate point" line is fate.mjs's own card, not part of the resist test.
+    const fromTheTest = () => capturedMessages().filter((m) => !/spends a Fate point/.test(m.content ?? ""));
+    const allToGMs = () => fromTheTest().every((m) => JSON.stringify(m.whisper ?? []) === '["gm-1"]');
+
+    it("posts its result and the Prone card to the GMs only, and so does a Fate reroll", async () => {
+      const defender = makeDefender();
+      await clickResist(defender, "terrainTest", [FAIL], { ...CARD, secret: true });
+      expect(defender.statuses.has("prone")).toBe(true);
+      expect(capturedMessages().length).toBeGreaterThanOrEqual(2);   // the result and the Prone card
+      expect(allToGMs()).toBe(true);
+
+      const card = lastTestCard();
+      resetCaptures();
+      await reroll(card, [PASS]);
+      expect(defender.statuses.has("prone")).toBe(false);
+      expect(fromTheTest().length).toBeGreaterThanOrEqual(2);   // the note and the new result
+      expect(allToGMs()).toBe(true);
+    });
+    it("keeps a dice-only reroll private too", async () => {
+      const defender = makeDefender();
+      await clickResist(defender, "terrainTest", [FAIL], { ...CARD, secret: true });
+      const card = lastTestCard();
+      defender.effects.splice(0);   // the condition is gone, so the reroll is dice only
+      defender.statuses.delete("prone");
+      resetCaptures();
+      await reroll(card, [PASS]);
+      expect(fromTheTest().length).toBeGreaterThanOrEqual(2);
+      expect(allToGMs()).toBe(true);
+    });
+    it("without the flag, posts nothing whispered", async () => {
+      const defender = makeDefender();
+      await clickResist(defender, "terrainTest", [FAIL], CARD);
+      expect(defender.statuses.has("prone")).toBe(true);
+      expect(capturedMessages().some((m) => (m.whisper ?? []).length > 0)).toBe(false);
+    });
+  });
   it("is an Agility test labelled for the terrain", async () => {
     const defender = makeDefender();
     await clickResist(defender, "terrainTest", [PASS], CARD);

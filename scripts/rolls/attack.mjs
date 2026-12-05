@@ -244,7 +244,8 @@ async function rollTerrainTest(message) {
   const choice = await promptTest({ title: label, defaultModifier: "+0" });
   if (!choice) return null;
   // Failed → Prone.
-  return rollResistTest(defender, { label, base: defender.system.characteristics.agility.total, modifier: choice.modifier, characteristic: "agility" }, "prone");
+  return rollResistTest(defender, { label, base: defender.system.characteristics.agility.total, modifier: choice.modifier, characteristic: "agility" }, "prone",
+    message.flags[NS].secret ? { secret: true } : {});
 }
 async function rollHallucinogenicTest(message) {
   const f = message.flags[NS];

@@ -47,6 +47,8 @@ describe("offerTerrainTest", () => {
     await offerTerrainTest(makeToken({ hasPlayerOwner: false }), moved(12), ME);
     await offerTerrainTest(makeToken({ hidden: true }), moved(12), ME);
     expect(capturedMessages().map((m) => m.whisper)).toEqual([["gm-1"], ["gm-1"]]);
+    // The secrecy rides on the card, so the test it leads to stays private too.
+    expect(capturedMessages().map((m) => m.flags[NS].secret)).toEqual([true, true]);
   });
   it("escapes the character's name", async () => {
     await offerTerrainTest(makeToken({ name: "<img src=x onerror=alert(1)>" }), moved(12), ME);
