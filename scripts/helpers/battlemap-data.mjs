@@ -48,6 +48,32 @@ export function movedThisTurn(movement, { inStartedCombat = false, byCost = fals
   return part(movement.history) + part(movement.passed);
 }
 
+/** Whether any waypoint lies on difficult ground (`terrain.difficulty` above 1). Tolerates a missing
+ *  list and missing or null waypoints. */
+export function crossedDifficult(waypoints) {
+  return (waypoints ?? []).some((w) => Number(w?.terrain?.difficulty) > 1);
+}
+
+/** The pace ("charge" or "run") at which THIS leg makes the turn qualify for a difficult-terrain test,
+ *  or null. A turn qualifies once it has crossed difficult ground AND its movement cost is past the Full
+ *  Move rate; the leg that first makes it so is the one that fires, so the test is offered once per turn.
+ *  The turn's cost before the leg is `history.cost`, after it `history.cost + passed.cost` (a missing cost
+ *  is 0); difficult ground counts if it is in the history (recorded or not) or in the leg.
+ *  Returns null for movement that is not recorded, by the same rule as `movedThisTurn`. */
+export function difficultTerrainPace(movement, rates, { inStartedCombat = false } = {}) {
+  if (!movement || !rates) return null;
+  if (!(movement.recorded ?? inStartedCombat)) return null;
+  const cost = (p) => (Number.isFinite(p?.cost) ? p.cost : 0);
+  const before = cost(movement.history);
+  const after = before + cost(movement.passed);
+  const h = movement.history;
+  const crossedBefore = crossedDifficult([...(h?.recorded?.waypoints ?? []), ...(h?.unrecorded?.waypoints ?? [])]);
+  const crossedNow = crossedDifficult(movement.passed?.waypoints);
+  const qualifies = (total, crossed) => crossed && total > rates.full;
+  if (!qualifies(after, crossedBefore || crossedNow) || qualifies(before, crossedBefore)) return null;
+  return classifyMovement(after, rates) === "charge" ? "charge" : "run";
+}
+
 /** Whether the user has opted into battlemap integration. */
 export function battlemapEnabled() {
   return game.settings.get("better-dh2e", "enableBattlemap");

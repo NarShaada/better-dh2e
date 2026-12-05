@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rangeBand, classifyMovement, movedThisTurn } from "../scripts/helpers/battlemap-data.mjs";
+import { rangeBand, classifyMovement, movedThisTurn, crossedDifficult, difficultTerrainPace } from "../scripts/helpers/battlemap-data.mjs";
 
 describe("rangeBand (DH2e bands)", () => {
   it("Point-Blank at ≤ 2 m regardless of range", () => {
@@ -84,5 +84,56 @@ describe("movedThisTurn", () => {
   it("counts a part core costed at zero as zero", () => {
     const m = { recorded: true, history: { distance: 5, cost: 0 }, passed: { distance: 2, cost: 2 } };
     expect(movedThisTurn(m, { byCost: true })).toBe(2);
+  });
+});
+
+describe("difficultTerrainPace", () => {
+  const RATES = { half: 3, full: 6, charge: 9, run: 18 };
+  const D = { terrain: { difficulty: 2 } }, C = { terrain: null };
+  const rec = ({ h = 0, hw = [], p = 0, pw = [], recorded = true } = {}) => ({
+    recorded,
+    history: { cost: h, recorded: { waypoints: hw }, unrecorded: { waypoints: [] } },
+    passed: { cost: p, waypoints: pw },
+  });
+  const pace = (r, o) => difficultTerrainPace(r, RATES, o);
+
+  it("fires at Charge speed: past Full, within Charge", () => expect(pace(rec({ p: 8, pw: [C, D] }))).toBe("charge"));
+  it("fires as a Run past the Charge distance", () => expect(pace(rec({ p: 12, pw: [D] }))).toBe("run"));
+  it("does not fire at exactly a Full Move", () => expect(pace(rec({ p: 6, pw: [D] }))).toBeNull());
+  it("does not fire without difficult ground", () => expect(pace(rec({ p: 12, pw: [C] }))).toBeNull());
+  it("fires when earlier difficult ground is followed by passing Full on clear ground", () =>
+    expect(pace(rec({ h: 4, hw: [D], p: 4, pw: [C] }))).toBe("charge"));
+  it("fires when a turn already past Full reaches difficult ground", () =>
+    expect(pace(rec({ h: 8, hw: [C], p: 2, pw: [D] }))).toBe("run"));
+  it("fires once: a turn that already qualified stays quiet", () =>
+    expect(pace(rec({ h: 8, hw: [D], p: 4, pw: [D] }))).toBeNull());
+  it("is quiet for unrecorded movement — outside a started combat, or an undo", () =>
+    expect(pace(rec({ p: 12, pw: [D], recorded: false }))).toBeNull());
+  it("uses the caller's combat check when the record has no flag", () => {
+    const r = rec({ p: 12, pw: [D] }); delete r.recorded;
+    expect(pace(r, { inStartedCombat: true })).toBe("run");
+    expect(pace(r)).toBeNull();
+  });
+  it("is quiet with no record or no rates", () => {
+    expect(pace(null)).toBeNull();
+    expect(difficultTerrainPace(rec({ p: 12, pw: [D] }), null)).toBeNull();
+  });
+  it("counts difficult ground in the unrecorded history too", () => {
+    const r = rec({ h: 4, p: 4, pw: [C] });
+    r.history.unrecorded.waypoints = [D];
+    expect(pace(r)).toBe("charge");
+  });
+  it("tolerates missing parts of the record", () => {
+    expect(pace({ recorded: true, passed: { cost: 12, waypoints: [D, null] } })).toBe("run");
+    expect(pace({ recorded: true, history: null, passed: null })).toBeNull();
+    expect(pace({ recorded: true, history: { cost: 8 }, passed: { cost: 2, waypoints: [D] } })).toBe("run");
+  });
+});
+
+describe("crossedDifficult", () => {
+  it("is true only for a difficulty above 1", () => {
+    expect(crossedDifficult([{ terrain: null }, { terrain: { difficulty: 2 } }])).toBe(true);
+    expect(crossedDifficult([{ terrain: { difficulty: 1 } }, { terrain: { difficulty: 0.5 } }, {}, null])).toBe(false);
+    expect(crossedDifficult(undefined)).toBe(false);
   });
 });
