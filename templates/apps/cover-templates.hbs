@@ -1,4 +1,18 @@
 <div class="bdh-cover-app">
+  <h3 class="bdh-cover-heading">Terrain</h3>
+  <ol class="bdh-cover-list">
+    {{#each terrain}}
+    <li class="bdh-cover-row" data-kind="{{this.kind}}">
+      <span class="bdh-cover-swatch" style="background:{{this.color}}"></span>
+      <span class="bdh-cover-name">{{this.name}}</span>
+      <span class="bdh-cover-sum">{{this.summary}}</span>
+      <span class="bdh-cover-actions">
+        <button type="button" data-action="paintTerrain" data-kind="{{this.kind}}" title="Paint"><i class="fa-solid fa-paintbrush"></i></button>
+      </span>
+    </li>
+    {{/each}}
+  </ol>
+  <h3 class="bdh-cover-heading">Cover</h3>
   <ol class="bdh-cover-list">
     {{#each templates}}
     <li class="bdh-cover-row" data-id="{{this.id}}">

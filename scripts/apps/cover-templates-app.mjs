@@ -4,6 +4,8 @@ import {
   newTemplate, validateTemplate, summarizeTemplate, loadLibrary, saveLibrary,
 } from "../helpers/cover-templates.mjs";
 import { beginCoverPainting, endCoverPainting } from "../canvas/cover.mjs";
+import { TERRAIN_KINDS } from "../helpers/terrain.mjs";
+import { beginTerrainPainting } from "../canvas/terrain.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -44,13 +46,14 @@ export class CoverTemplatesApp extends HandlebarsApplicationMixin(ApplicationV2)
   static DEFAULT_OPTIONS = {
     id: "bdh-cover-templates",
     classes: ["bdh-cover-window"],
-    window: { title: "Cover Templates", resizable: true },
+    window: { title: "Cover & Terrain", resizable: true },
     position: { width: 460, height: 520 },
     actions: {
       create: CoverTemplatesApp.#onCreate,
       edit: CoverTemplatesApp.#onEdit,
       remove: CoverTemplatesApp.#onRemove,
       place: CoverTemplatesApp.#onPlace,
+      paintTerrain: CoverTemplatesApp.#onPaintTerrain,
     },
   };
 
@@ -58,7 +61,8 @@ export class CoverTemplatesApp extends HandlebarsApplicationMixin(ApplicationV2)
 
   async _prepareContext() {
     const templates = loadLibrary().map((t) => ({ ...t, summary: summarizeTemplate(t) }));
-    return { templates };
+    const terrain = Object.values(TERRAIN_KINDS).map(({ kind, name, summary, color }) => ({ kind, name, summary, color }));
+    return { templates, terrain };
   }
 
   #find(id) {
@@ -105,6 +109,13 @@ export class CoverTemplatesApp extends HandlebarsApplicationMixin(ApplicationV2)
     if (!current) return;
     await this.minimize();
     beginCoverPainting(current);
+  }
+
+  static async #onPaintTerrain(event, target) {
+    const kind = target.dataset.kind;
+    if (!Object.hasOwn(TERRAIN_KINDS, kind)) return;
+    await this.minimize();
+    beginTerrainPainting(kind);
   }
 
   // Painting lives only as long as this manager is open (minimised still counts). Closing it stops painting.
