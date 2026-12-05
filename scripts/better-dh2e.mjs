@@ -32,10 +32,12 @@ import { makeDHCombat } from "./documents/combat.mjs";
 import { makeDHCombatant } from "./documents/combatant.mjs";
 import { initCoverOverlay } from "./canvas/cover-overlay.mjs";
 import { initVehicleFacing } from "./canvas/vehicle-facing.mjs";
-import { beginCoverDegrading, clearAllCover, coverMechanicsEnabled, registerLegacyCoverMigration, runLegacyCoverMigration } from "./canvas/cover.mjs";
+import { beginCoverDegrading, coverMechanicsEnabled, registerLegacyCoverMigration, runLegacyCoverMigration } from "./canvas/cover.mjs";
 import { registerCellModeGuards } from "./canvas/cell-mode.mjs";
 import { toggleCoverVisibility } from "./canvas/cover-overlay.mjs";
 import { CoverTemplatesApp } from "./apps/cover-templates-app.mjs";
+import { confirmClearPieces } from "./canvas/terrain.mjs";
+import { offerTerrainTest } from "./canvas/terrain-test.mjs";
 import { registerGrantHooks } from "./cybernetics/grants.mjs";
 import { registerWeaponPartHooks } from "./weapons/parts.mjs";
 import { registerFatigueHooks } from "./rolls/conditions.mjs";
@@ -169,7 +171,7 @@ Hooks.once("init", () => {
 
   game.settings.register("better-dh2e", "coverMechanics", {
     name: "Cover mechanics",
-    hint: "Adds cover templates and cover automation for battlemaps",
+    hint: "Adds cover templates, difficult terrain and hazard markers, and cover automation for battlemaps",
     scope: "world",
     config: true,
     type: Boolean,
@@ -386,24 +388,28 @@ Hooks.on("preUpdateActor", (actor, change) => {
   }
 });
 
-// Battlemap: keep the Run condition in sync with per-turn movement. Runs once, on the mover's client.
-Hooks.on("moveToken", (doc, movement, operation, user) => syncRunStatus(doc, movement, user));
+// Battlemap: keep the Run condition in sync with per-turn movement, then offer the difficult-terrain
+// test if the move crossed such ground. Runs once, on the mover's client.
+Hooks.on("moveToken", (doc, movement, operation, user) => {
+  syncRunStatus(doc, movement, user);
+  offerTerrainTest(doc, movement, user);
+});
 
-// Cover scene controls — attached to the Token controls group (proven to render across v13/v14).
-// GM: open the template manager, clear all cover, manually degrade cover pieces. Everyone: toggle cover
-// overlay visibility (per-client).
+// Cover & terrain scene controls — attached to the Token controls group (proven to render across v13/v14).
+// GM: open the cover & terrain window, clear pieces by kind, manually degrade cover pieces. Everyone: toggle cover
+// overlay (cover and terrain) visibility (per-client).
 Hooks.on("getSceneControlButtons", (controls) => {
   if (!coverMechanicsEnabled()) return;
   const group = controls.tokens ?? Object.values(controls)[0];
   if (!group?.tools) return;
   if (game.user.isGM) {
     group.tools.bdhCoverTemplates = {
-      name: "bdhCoverTemplates", title: "Cover Templates", icon: "fa-solid fa-shield-halved", button: true,
+      name: "bdhCoverTemplates", title: "Cover & Terrain", icon: "fa-solid fa-shield-halved", button: true,
       onClick: () => new CoverTemplatesApp().render(true),
     };
     group.tools.bdhCoverClear = {
-      name: "bdhCoverClear", title: "Clear All Cover", icon: "fa-solid fa-broom", button: true,
-      onClick: () => confirmClearCover(),
+      name: "bdhCoverClear", title: "Clear Cover & Terrain", icon: "fa-solid fa-broom", button: true,
+      onClick: () => confirmClearPieces(),
     };
     group.tools.bdhCoverDegrade = {
       name: "bdhCoverDegrade", title: "Cover Degradation", icon: "fa-solid fa-burst", button: true,
@@ -411,18 +417,8 @@ Hooks.on("getSceneControlButtons", (controls) => {
     };
   }
   group.tools.bdhCoverVisibility = {
-    name: "bdhCoverVisibility", title: "Toggle Cover Visibility", icon: "fa-solid fa-eye", button: true,
+    name: "bdhCoverVisibility", title: "Toggle Cover & Terrain Visibility", icon: "fa-solid fa-eye", button: true,
     onClick: () => toggleCoverVisibility(),
   };
 });
-
-async function confirmClearCover() {
-  const ok = await foundry.applications.api.DialogV2.confirm({
-    window: { title: "Clear All Cover" },
-    content: "<p>Delete <b>every</b> cover piece on this scene? This cannot be undone.</p>",
-    rejectClose: false,
-  });
-  if (!ok) return;
-  await clearAllCover(canvas.scene);   // no toast: the pieces vanishing from the canvas is the confirmation
-}
 

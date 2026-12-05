@@ -395,3 +395,88 @@ describe("Spend Fate: +1 DoS on a passed resist test", () => {
     expect(defender.statuses.has("onFire")).toBe(true);
   });
 });
+
+describe("the difficult-terrain Agility test", () => {
+  const CARD = { kind: "terrainTest", pace: "run" };
+
+  it("a failure knocks the character Prone, and rerolling it into a pass stands them back up", async () => {
+    const defender = makeDefender();
+    await clickResist(defender, "terrainTest", [FAIL], CARD);
+    expect(defender.statuses.has("prone")).toBe(true);
+
+    await reroll(lastTestCard(), [PASS]);
+    expect(defender.statuses.has("prone")).toBe(false);
+  });
+  it("a pass changes nothing", async () => {
+    const defender = makeDefender();
+    await clickResist(defender, "terrainTest", [PASS], CARD);
+    expect(defender.statuses.has("prone")).toBe(false);
+  });
+  it("leaves a character who was already Prone that way after a reroll", async () => {
+    const defender = makeDefender({ startWith: ["prone"] });
+    await clickResist(defender, "terrainTest", [FAIL], CARD);
+    await reroll(lastTestCard(), [PASS]);
+    expect(defender.statuses.has("prone")).toBe(true);
+  });
+  describe("a test offered in secret", () => {
+    beforeAll(() => { game.users = [{ id: "gm-1", isGM: true }, { id: "p-1", isGM: false }]; });
+    const fromTheTest = () => capturedMessages();
+    const allToGMs = () => fromTheTest().every((m) => JSON.stringify(m.whisper ?? []) === '["gm-1"]');
+
+    it("posts its result and the Prone card to the GMs only, and so does a Fate reroll", async () => {
+      const defender = makeDefender();
+      await clickResist(defender, "terrainTest", [FAIL], { ...CARD, secret: true });
+      expect(defender.statuses.has("prone")).toBe(true);
+      expect(capturedMessages().length).toBeGreaterThanOrEqual(2);   // the result and the Prone card
+      expect(allToGMs()).toBe(true);
+
+      const card = lastTestCard();
+      resetCaptures();
+      await reroll(card, [PASS]);
+      expect(defender.statuses.has("prone")).toBe(false);
+      expect(fromTheTest().length).toBeGreaterThanOrEqual(3);   // the spend line, the note and the new result
+      expect(fromTheTest().some((m) => /spends a Fate point/.test(m.content ?? ""))).toBe(true);
+      expect(allToGMs()).toBe(true);
+    });
+    it("keeps a dice-only reroll private too", async () => {
+      const defender = makeDefender();
+      await clickResist(defender, "terrainTest", [FAIL], { ...CARD, secret: true });
+      const card = lastTestCard();
+      defender.effects.splice(0);   // the condition is gone, so the reroll is dice only
+      defender.statuses.delete("prone");
+      resetCaptures();
+      await reroll(card, [PASS]);
+      expect(fromTheTest().length).toBeGreaterThanOrEqual(2);
+      expect(allToGMs()).toBe(true);
+    });
+    it("+1 DoS on a passed secret test whispers the spend line and the new result", async () => {
+      const defender = makeDefender();
+      await clickResist(defender, "terrainTest", [PASS], { ...CARD, secret: true });
+      const card = lastTestCard();
+      resetCaptures();
+      primeDice([]);
+      await addDoSFromFate(card);
+      expect(fromTheTest().length).toBe(2);
+      expect(fromTheTest().some((m) => /\+1 DoS/.test(m.content ?? ""))).toBe(true);
+      expect(allToGMs()).toBe(true);
+    });
+    it("without the flag, posts nothing whispered", async () => {
+      const defender = makeDefender();
+      await clickResist(defender, "terrainTest", [FAIL], CARD);
+      expect(defender.statuses.has("prone")).toBe(true);
+      expect(capturedMessages().some((m) => (m.whisper ?? []).length > 0)).toBe(false);
+      const card = lastTestCard();
+      resetCaptures();
+      await reroll(card, [PASS]);
+      expect(capturedMessages().length).toBeGreaterThanOrEqual(2);
+      expect(capturedMessages().some((m) => "whisper" in m || (m.whisper ?? []).length > 0)).toBe(false);
+    });
+  });
+  it("is an Agility test labelled for the terrain", async () => {
+    const defender = makeDefender();
+    await clickResist(defender, "terrainTest", [PASS], CARD);
+    expect(lastTestCard().flags[NS].reroll).toMatchObject({
+      label: "Agility (Difficult Terrain)", characteristic: "agility", base: 40,
+    });
+  });
+});

@@ -222,7 +222,7 @@ const CHIPS = [
   ["hallucinogenicTest", { qualities: [{ key: "hallucinogenic", value: 2 }] }], ["toxicTest", { qualities: [{ key: "toxic", value: 1 }] }],
   ["radPhageTest", { qualities: [{ key: "radPhage", value: null }] }],
   ["toxicResist", { kind: "toxicResist", potency: 2, damageType: "energy" }],
-  ["onFireApply", { kind: "onFire", damage: 7 }], ["onFireWP", { kind: "onFire", damage: 7 }],
+  ["onFireApply", { kind: "onFire", damage: 7 }], ["onFireWP", { kind: "onFire", damage: 7 }], ["terrainTest", { kind: "terrainTest", pace: "run" }],
   ["castResist", { opposed: true, opposedBy: "willpower", casterDoS: 2, powerName: "Dominate" }],
 ];
 for (const [chip, cardFlags] of CHIPS) for (const roll of [6, 93]) for (const tName of ["plain", "horde", "vehicle", "bigStunned"]) {
@@ -340,7 +340,7 @@ for (const withId of [false, true]) for (const [what, fn] of [["reroll", "reroll
 // GROUP 8 — who sees which button (GM / player × target owned / not owned / none × card kind)
 // ---------------------------------------------------------------------------------------------
 const ALL_BUTTONS = ["rollDamage", "rollDamageForce", "evade", "applyDamage", "shockTest", "concussiveTest", "flameTest", "hallucinogenicTest", "snareTest", "toxicTest",
-  "overheatDrop", "overheatDamage", "castResist", "toxicResist", "radPhageTest", "onFireApply", "onFireWP", "sprayAgTest", "sprayApply", "suppressWP", "suppressPin", "suppressEvade", "suppressApply"];
+  "overheatDrop", "overheatDamage", "castResist", "toxicResist", "radPhageTest", "onFireApply", "onFireWP", "sprayAgTest", "sprayApply", "suppressWP", "suppressPin", "suppressEvade", "suppressApply", "terrainTest"];
 const CARD_KINDS = { attack: { type: "attack" }, damage: { type: "damage" }, blastDamage: { type: "attack", blast: true }, blastAttack: { type: "attack", blast: 3 },
   spray: { kind: "spray" }, sprayResult: { kind: "sprayResult" }, suppressWP: { kind: "suppressWP" }, suppressHit: { kind: "suppressHit" },
   onFire: { kind: "onFire" }, toxicResist: { kind: "toxicResist" }, cast: { type: "cast" } };

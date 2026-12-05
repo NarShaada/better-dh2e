@@ -4,6 +4,7 @@ import { parseModifier, evaluateTest } from "./test-logic.mjs";
 import { skillTotal, sizeStealthModifier, unnaturalDoSBonus } from "../helpers/derived.mjs";
 import { gatherActiveBonusEntries, rollBonusesFor } from "../helpers/item-bonuses.mjs";
 import { escapeHtml } from "../helpers/html-escape.mjs";
+import { gmUserIds } from "../helpers/gm-whisper.mjs";
 
 const NS = "better-dh2e";
 
@@ -91,8 +92,10 @@ export async function promptTest({ title, characteristics = null, defaultModifie
  *  extra DoS on success (rulebook: any test using an unnatural characteristic). Stored on the reroll
  *  flags so Fate rerolls/boosts keep it. It's tracked separately from the Fate `dosBonus` so it neither
  *  blocks nor is overwritten by the Fate "+1 DoS" button.
- *  `resist` is stored on the reroll flags verbatim; see scripts/rolls/resist-effects.mjs. */
-export async function performTest(actor, { label, base, modifier, fixedRoll = null, dosBonus = 0, characteristic = null, resist = null }) {
+ *  `resist` is stored on the reroll flags verbatim; see scripts/rolls/resist-effects.mjs.
+ *  `secret` whispers the result card to the GMs instead of using the roll mode; it defaults on when
+ *  `resist` carries it (a test offered in secret), and is off for every other test. */
+export async function performTest(actor, { label, base, modifier, fixedRoll = null, dosBonus = 0, characteristic = null, resist = null, secret = !!resist?.secret }) {
   const roll = fixedRoll != null ? { total: fixedRoll } : await new Roll("1d100").evaluate();
   const result = evaluateTest({ base, modifier: parseModifier(modifier), roll: roll.total });
   const unnaturalDoS = result.success && characteristic
@@ -110,6 +113,7 @@ export async function performTest(actor, { label, base, modifier, fixedRoll = nu
   };
   if (fixedRoll == null) messageData.rolls = [roll];
   ChatMessage.applyRollMode(messageData, "roll");
+  if (secret) messageData.whisper = gmUserIds();
   await ChatMessage.create(messageData);
   return result;
 }

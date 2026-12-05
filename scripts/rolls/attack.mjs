@@ -97,7 +97,7 @@ export function bindCardButtons(message, html) {
     // owner of that actor may press them, and with no such actor (never bound, or deleted since)
     // nobody may: they must not fall through to whichever token happens to be selected.
     if (!target?.isOwner) {
-      html.querySelectorAll('[data-bdh="applyDamage"],[data-bdh="toxicResist"],[data-bdh="onFireApply"]')
+      html.querySelectorAll('[data-bdh="applyDamage"],[data-bdh="toxicResist"],[data-bdh="onFireApply"],[data-bdh="terrainTest"]')
         .forEach((b) => b.remove());
     }
     // The quality chips whose failure WRITES to the defender (a condition, Fatigue, characteristic
@@ -121,6 +121,7 @@ export function bindCardButtons(message, html) {
       else if (btn.dataset.bdh === "shockTest") await rollShockTest(message);
       else if (btn.dataset.bdh === "concussiveTest") await rollConcussiveTest(message);
       else if (btn.dataset.bdh === "flameTest") await rollFlameTest(message);
+      else if (btn.dataset.bdh === "terrainTest") await rollTerrainTest(message);
       else if (btn.dataset.bdh === "hallucinogenicTest") await rollHallucinogenicTest(message);
       else if (btn.dataset.bdh === "snareTest") await rollSnareTest(message);
       else if (btn.dataset.bdh === "toxicTest") await rollToxicTest(message);
@@ -235,6 +236,16 @@ async function rollFlameTest(message) {
   if (!choice) return null;
   // Failed → On Fire.
   return rollResistTest(defender, { label, base: defender.system.characteristics.agility.total, modifier: choice.modifier, characteristic: "agility" }, "flame");
+}
+async function rollTerrainTest(message) {
+  const defender = await resolveWritableDefender(message.flags[NS], "Select a token to test Agility.");
+  if (!defender) return;
+  const label = "Agility (Difficult Terrain)";
+  const choice = await promptTest({ title: label, defaultModifier: "+0" });
+  if (!choice) return null;
+  // Failed → Prone.
+  return rollResistTest(defender, { label, base: defender.system.characteristics.agility.total, modifier: choice.modifier, characteristic: "agility" }, "prone",
+    message.flags[NS].secret ? { secret: true } : {});
 }
 async function rollHallucinogenicTest(message) {
   const f = message.flags[NS];

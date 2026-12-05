@@ -69,4 +69,17 @@ describe("syncRunStatus", () => {
     await syncRunStatus(token, moved({ passed: 18 }), ME);
     expect(token.actor.statusToggles).toEqual([]);
   });
+
+  const costed = (distance, cost) => ({ recorded: true, history: { distance: 0, cost: 0 }, passed: { distance, cost }, pending: { distance: 0 } });
+
+  it("goes by cost for a token drawn on this client: 5 m of difficult ground is a Run", async () => {
+    const token = { ...makeToken(), rendered: true };
+    await syncRunStatus(token, costed(5, 10), ME);
+    expect(token.actor.statuses.has("run")).toBe(true);
+  });
+  it("goes by distance when the token is not drawn here, where core records no cost", async () => {
+    const token = { ...makeToken(), rendered: false };
+    await syncRunStatus(token, costed(18, 0), ME);
+    expect(token.actor.statuses.has("run")).toBe(true);
+  });
 });

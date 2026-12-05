@@ -5,6 +5,7 @@ import { resolveManifest } from "./manifest.mjs";
 import { resolveRequisition } from "./requisition.mjs";
 import { releaseSustained } from "./sustain.mjs";
 import { rerollResistTest } from "./resist-effects.mjs";
+import { gmUserIds } from "../helpers/gm-whisper.mjs";
 import { maleficCorruptionGain } from "../helpers/psychic-manifest.mjs";
 import { deleteRegionByUuid } from "../canvas/region.mjs";
 
@@ -86,7 +87,8 @@ export async function rerollFromFate(message) {
   await spendFate(actor, message, fate);
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
-    content: `<div class="bdh-card"><header class="bdh-card-head">${actor.name} spends a Fate point to reroll.</header></div>`
+    content: `<div class="bdh-card"><header class="bdh-card-head">${actor.name} spends a Fate point to reroll.</header></div>`,
+    ...(rr.resist?.secret ? { whisper: gmUserIds() } : {})
   });
   if (rr.kind === "test") {
     // A resist test's failure changed the actor (On Fire, Stunned, wounds …). The reroll replaces
@@ -157,7 +159,8 @@ export async function addDoSFromFate(message) {
   await spendFate(actor, message, fate);
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
-    content: `<div class="bdh-card"><header class="bdh-card-head">${actor.name} spends a Fate point (+1 DoS).</header></div>`
+    content: `<div class="bdh-card"><header class="bdh-card-head">${actor.name} spends a Fate point (+1 DoS).</header></div>`,
+    ...(rr.resist?.secret ? { whisper: gmUserIds() } : {})
   });
   const boost = { fixedRoll: rr.roll, dosBonus: 1 };
   if (rr.kind === "test") {

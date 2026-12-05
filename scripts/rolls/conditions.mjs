@@ -1,5 +1,6 @@
 // scripts/rolls/conditions.mjs — apply/tick DH2e conditions (ActiveEffect-backed).
 import { pickToxic, fatigueKnockoutAction } from "../helpers/condition-data.mjs";
+import { gmUserIds } from "../helpers/gm-whisper.mjs";
 
 const NS = "better-dh2e";
 
@@ -41,13 +42,14 @@ export async function clearStunned(actor) {
   if (stun) await stun.delete();
 }
 
-/** Knock the actor Prone (idempotent), with a chat card. */
-export async function applyProne(actor) {
+/** Knock the actor Prone (idempotent), with a chat card. `secret` whispers the card to the GMs. */
+export async function applyProne(actor, { secret = false } = {}) {
   if (!actor || actor.statuses?.has?.("prone")) return;
   await actor.toggleStatusEffect("prone", { active: true });
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="bdh-card"><header class="bdh-card-head">${actor.name} falls Prone.</header></div>`,
+    ...(secret ? { whisper: gmUserIds() } : {}),
   });
 }
 

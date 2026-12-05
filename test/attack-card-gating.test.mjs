@@ -138,3 +138,20 @@ describe("a card with no bound target", () => {
     expect(warnings).toHaveLength(1);
   });
 });
+
+describe("the difficult-terrain test card", () => {
+  const shownFor = (flags) => {
+    const html = makeCardHtml({ buttons: ["terrainTest"] });
+    bindCardButtons({ flags: { [NS]: { kind: "terrainTest", pace: "run", ...flags } } }, html);
+    return html.querySelector('[data-bdh="terrainTest"]') !== null;
+  };
+  it("shows its button to an owner of the character", () => {
+    const pc = makeActor({ isOwner: true }); registerUuid(pc.uuid, pc);
+    expect(shownFor({ targetUuid: pc.uuid })).toBe(true);
+  });
+  it("hides it from everyone else, and when the character is gone", () => {
+    const npc = makeActor({ isOwner: false }); registerUuid(npc.uuid, npc);
+    expect(shownFor({ targetUuid: npc.uuid })).toBe(false);
+    expect(shownFor({ targetUuid: "Actor.deleted" })).toBe(false);
+  });
+});
