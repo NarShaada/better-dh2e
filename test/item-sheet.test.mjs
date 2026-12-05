@@ -14,7 +14,7 @@
 // applies the same nullish-to-action rule, so these tests fail on the real mistake rather than on a
 // canned return value.
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
-import { makeWeapon } from "./helpers/foundry-stub.mjs";
+import { makeWeapon, registerUuid } from "./helpers/foundry-stub.mjs";
 import {
   installSheetStub, resetSheetCaptures, primeDialogSubmit, makeInput, makeSheetElement, slowUpdate,
 } from "./helpers/sheet-stub.mjs";
@@ -120,5 +120,27 @@ describe("a magazine count edited just before ✖ on another row", () => {
     await Promise.all([edit.done, remove]);
 
     expect(weapon.system.ammo).toEqual([{ name: "Standard", count: 4 }]);
+  });
+});
+
+// The armour stores a copy of each modification's name, taken at install. The modification is the
+// master (as a grant's source is): while it can be found, the sheet lists its current name, so an
+// entry written under the ＋ Add placeholder reads right without being re-installed.
+describe("an armour's modification list", () => {
+  const listFor = async (mods) => (await sheetFor(makeItem("armour", { mods, bonuses: [], grants: [] }))._prepareContext({})).armourModList;
+
+  it("shows the modification's current name, not the copy taken when it was installed", async () => {
+    registerUuid("Item.ceramite", { name: "Ceramite Plating", system: { usedWith: "Any armour" } });
+
+    expect(await listFor([{ uuid: "Item.ceramite", name: "New Armour Modification" }]))
+      .toEqual([{ index: 0, uuid: "Item.ceramite", name: "Ceramite Plating", usedWith: "Any armour" }]);
+  });
+
+  it("falls back to the stored name when the modification can no longer be found", async () => {
+    expect(await listFor([{ uuid: "Item.deleted", name: "Hexagrammic Wards" }, { uuid: "", name: "Loose plating" }]))
+      .toEqual([
+        { index: 0, uuid: "Item.deleted", name: "Hexagrammic Wards", usedWith: "" },
+        { index: 1, uuid: "", name: "Loose plating", usedWith: "" },
+      ]);
   });
 });

@@ -347,8 +347,8 @@ export class DarkHeresyItemSheet extends HandlebarsApplicationMixin(ItemSheetV2)
       const mods = system.mods ?? [];
       context.armourModCount = mods.length;
       context.armourModList = await Promise.all(mods.map(async (m, i) => {
-        const src = m.uuid ? await fromUuid(m.uuid) : null;
-        return { index: i, uuid: m.uuid, name: m.name, usedWith: src?.system?.usedWith ?? "" };
+        const src = m.uuid ? await fromUuid(m.uuid) : null;   // live name from the source (the master)
+        return { index: i, uuid: m.uuid, name: src?.name ?? m.name, usedWith: src?.system?.usedWith ?? "" };
       }));
     }
 

@@ -1,6 +1,7 @@
-// scripts/weapons/parts.mjs — world-item plumbing for source-linked weapon parts.
+// scripts/weapons/parts.mjs — world-item plumbing for source-linked weapon parts, and for the
+// armour modifications installed the same way.
 // Mirrors scripts/cybernetics/grants.mjs: the source item is the editable master.
-import { refreshPartsFromSource, clearPartLinks } from "../helpers/weapon-parts.mjs";
+import { refreshPartsFromSource, clearPartLinks, refreshArmourModNames } from "../helpers/weapon-parts.mjs";
 
 const PARTS_FOLDER = "Weapon Parts";
 
@@ -21,15 +22,16 @@ function weaponActors() {
   return set;
 }
 
-/** Every weapon in the world Items directory and on every actor that the acting user may update.
- *  Weapon parts can live on either. Weapons this user does not own are left out: the server would
- *  refuse the write, and one refusal used to abort the loop and leave every weapon after it stale
- *  (a player edits a part source while an NPC token linking to it is on the canvas). */
-function allWeapons() {
-  const out = [...game.items].filter((i) => i.type === "weapon");
-  for (const actor of weaponActors()) out.push(...actor.items.filter((i) => i.type === "weapon"));
-  return out.filter((w) => w.isOwner);
+/** Every item of `type` in the world Items directory and on every actor that the acting user may
+ *  update. Parts can be installed on either. Items this user does not own are left out: the server
+ *  would refuse the write, and one refusal used to abort the loop and leave every item after it
+ *  stale (a player edits a part source while an NPC token linking to it is on the canvas). */
+function ownedItemsOfType(type) {
+  const out = [...game.items].filter((i) => i.type === type);
+  for (const actor of weaponActors()) out.push(...actor.items.filter((i) => i.type === type));
+  return out.filter((i) => i.isOwner);
 }
+const allWeapons = () => ownedItemsOfType("weapon");
 
 /** A referenced ammunition/weaponMod source changed → refresh the cached effects on every weapon
  *  holding a link to it. loadedAmmo is untouched by design: it snapshots the chambered rounds. */
@@ -49,12 +51,23 @@ export async function purgeDeletedPartSource(uuid) {
   }
 }
 
+/** A referenced armour modification changed → refresh the name every armour linking to it lists.
+ *  Without this an armour went on showing the placeholder name its ＋ Add button creates the
+ *  modification under, however the modification was renamed afterwards. */
+export async function refreshArmourReferencing(source) {
+  for (const a of ownedItemsOfType("armour")) {
+    const { mods, changed } = refreshArmourModNames(a.system, source);
+    if (changed) await a.update({ "system.mods": mods });
+  }
+}
+
 /** Register the part-sync hooks. Call once at ready. Only the acting user writes (avoids races). */
 export function registerWeaponPartHooks() {
   const isPart = (item) => item?.type === "ammunition" || item?.type === "weaponMod";
   Hooks.on("updateItem", (item, change, options, userId) => {
-    if (userId !== game.user.id || !isPart(item)) return;
-    refreshWeaponsReferencing(item);
+    if (userId !== game.user.id) return;
+    if (item?.type === "armourMod") refreshArmourReferencing(item);
+    else if (isPart(item)) refreshWeaponsReferencing(item);
   });
   Hooks.on("deleteItem", (item, options, userId) => {
     if (userId !== game.user.id || !isPart(item)) return;

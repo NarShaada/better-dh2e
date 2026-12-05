@@ -78,3 +78,25 @@ export function clearPartLinks(system, uuid) {
   }
   return { ammo, mods, changed };
 }
+
+/**
+ * An armour's mods[] entries copy only the NAME of the armour modification they link to (it has no
+ * numbers to cache). Bring that copy back in line with a renamed source.
+ * @param {object} system  an armour's system data
+ * @param {{uuid:string, name:string, type:string}} source
+ * @returns {{mods:Array, changed:boolean}} — a new array; `changed` only when a listed name differed,
+ *   so an edit to the source's description or weight costs the armour no write.
+ */
+export function refreshArmourModNames(system, source) {
+  const mods = (system?.mods ?? []).map((e) => ({ ...e }));
+  const uuid = source?.uuid;
+  let changed = false;
+  if (!uuid || source.type !== "armourMod") return { mods, changed };
+  const name = source.name ?? "";
+  for (const m of mods) {
+    if (m.uuid !== uuid || m.name === name) continue;
+    m.name = name;
+    changed = true;
+  }
+  return { mods, changed };
+}

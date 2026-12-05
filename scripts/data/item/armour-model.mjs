@@ -23,9 +23,9 @@ export class ArmourModel extends BaseItemModel {
       bonuses:       bonusesField(),
       grants:        grantsField(),
       /** Installed armour modifications (Enemies Within p. 49). Names ONLY — armourMod carries no
-       *  numbers to cache, so unlike weapon mods there is nothing that can drift and no
-       *  refreshPartsFromSource equivalent is needed. A renamed source shows the old name until the
-       *  mod is removed and re-added; that is cosmetic and accepted. */
+       *  numbers to cache. The name is a copy of the source's, kept in step when the source is
+       *  renamed (refreshArmourReferencing, weapons/parts.mjs); it is what the sheet falls back to
+       *  once the source is gone. */
       mods: new fields.ArrayField(new fields.SchemaField({
         uuid: new fields.StringField({ required: true, initial: "" }),
         name: new fields.StringField({ required: true, initial: "" })
