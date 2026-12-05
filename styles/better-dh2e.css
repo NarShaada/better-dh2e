@@ -380,7 +380,7 @@
 .bdh-cover-sum { margin-left: auto; opacity: 0.75; font-size: 12px; }
 .bdh-cover-actions { display: flex; gap: 4px; flex: 0 0 auto; }
 .bdh-cover-actions button { width: 26px; height: 26px; line-height: 1; padding: 0; flex: 0 0 auto; }
-.bdh-cover-heading { margin: 2px 0 0; font-size: 12px; font-weight: 700; font-variant: small-caps; letter-spacing: 0.05em; border: 0; color: var(--color-text-dark-secondary, inherit); }
+.bdh-cover-heading { margin: 2px 0 0; font-size: 12px; font-weight: 700; font-variant: small-caps; letter-spacing: 0.05em; border: 0; opacity: 0.75; }
 .bdh-cover-empty { opacity: 0.6; font-style: italic; padding: 8px; }
 .bdh-cover-new { align-self: flex-start; }
 .bdh-cover-editor .form-group { margin: 4px 0; }
